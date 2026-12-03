@@ -85,6 +85,31 @@ export function toFunctionString(parsedResult: ParsedResult): string {
     return `${functionName}(${paramsString})`
 }
 
+/**
+* Returns a copy of value, which may be a string, array or plain object, in which every response tag reading a request
+* of newIds reads its new id instead.
+*
+* @param newIds - The new id of each request by its old id, as when items get new ids on import.
+*/
+export function replaceResponseTagRequestIds<T>(value: T, newIds: Record<string, string>): T {
+    if (typeof value === 'string') {
+        return value.replace(tagRegex, tag => {
+            if (!tag.startsWith('{% response(')) {
+                return tag
+            }
+            return tag.replace(/\brequest='([^']*)'/, (parameter, id) => id in newIds ? `request='${newIds[id]}'` : parameter)
+        }) as T
+    }
+    if (Array.isArray(value)) {
+        return value.map(item => replaceResponseTagRequestIds(item, newIds)) as T
+    }
+    // Only plain objects, so a multipart body's File stays as it is.
+    if (value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, replaceResponseTagRequestIds(item, newIds)])) as T
+    }
+    return value
+}
+
 export async function handleTags(
     handleResponseTag: (...args: any) => Promise<string | undefined>,
     string: string,

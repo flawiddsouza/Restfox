@@ -98,6 +98,7 @@ import {
     getSavedRequestTimeout
 } from '@/helpers'
 import { convertPostmanExportToRestfoxCollection, isPostmanDataDump, isPostmanVariablesFile, mergePostmanGlobals } from '@/parsers/postman'
+import { replaceResponseTagRequestIds } from '@/parsers/tag'
 import { convertInsomniaGrpcMessage, isGrpcAvailable } from '@/utils/grpc-transport'
 import yaml from 'js-yaml'
 import Modal from '@/components/Modal.vue'
@@ -337,6 +338,8 @@ export default {
                 // Postman globals from one file apply to the environments from another file of the same import
                 let postmanEnvironments = []
                 let postmanGlobals = null
+                // Imported once the items have new ids, as their response tags read requests by id.
+                const restfoxEnvironmentsByFile = []
 
                 if(this.importFrom === 'Postman URL') {
                     json = await this.fetchUrl(this.urlToImport, 'json')
@@ -393,7 +396,7 @@ export default {
                             collectionTree = collectionTree.concat(newCollectionTree)
 
                             if(json.environments) {
-                                this.importEnvironments(json.environments)
+                                restfoxEnvironmentsByFile.push(json.environments)
                             }
 
                             if(newPlugins.length > 0) {
@@ -421,6 +424,12 @@ export default {
                 }
 
                 const oldIdNewIdMapping = generateNewIdsForTree(collectionTree)
+
+                collectionTree = replaceResponseTagRequestIds(collectionTree, oldIdNewIdMapping)
+
+                for(const environments of restfoxEnvironmentsByFile) {
+                    this.importEnvironments(replaceResponseTagRequestIds(environments, oldIdNewIdMapping))
+                }
 
                 plugins.forEach(plugin => {
                     if(plugin.collectionId) {
