@@ -2,6 +2,9 @@ module.exports = {
     packagerConfig: {
         name: 'Restfox',
         icon: 'ui/favicon',
+        extendInfo: {
+            NSLocalNetworkUsageDescription: 'Restfox needs local network access to reach APIs running on your machine or local network.'
+        },
         osxSign: {
             entitlements: 'entitlements.plist',
             'entitlements-inherit': 'entitlements.plist',
