@@ -338,7 +338,7 @@ export default {
                 // Postman globals from one file apply to the environments from another file of the same import
                 let postmanEnvironments = []
                 let postmanGlobals = null
-                // Imported once the items have new ids, as their response tags read requests by id.
+                // Imported once the items are saved with their final ids, as their response tags read requests by id.
                 const restfoxEnvironmentsByFile = []
 
                 if(this.importFrom === 'Postman URL') {
@@ -427,10 +427,6 @@ export default {
 
                 collectionTree = replaceResponseTagRequestIds(collectionTree, oldIdNewIdMapping)
 
-                for(const environments of restfoxEnvironmentsByFile) {
-                    this.importEnvironments(replaceResponseTagRequestIds(environments, oldIdNewIdMapping))
-                }
-
                 plugins.forEach(plugin => {
                     if(plugin.collectionId) {
                         plugin.collectionId = oldIdNewIdMapping[plugin.collectionId]
@@ -442,6 +438,14 @@ export default {
                 if(result.error) {
                     this.$toast.error('Import failed')
                     return
+                }
+
+                // A file workspace gives the items their file paths as ids
+                const pathIds = Object.fromEntries(result.results.map(itemResult => [itemResult.oldCollectionId, itemResult.newCollectionId]))
+                const finalIds = Object.fromEntries(Object.entries(oldIdNewIdMapping).map(([oldId, newId]) => [oldId, pathIds[newId] ?? newId]))
+
+                for(const environments of restfoxEnvironmentsByFile) {
+                    this.importEnvironments(replaceResponseTagRequestIds(environments, finalIds))
                 }
 
                 const importedFileCount = this.filesToImport.length

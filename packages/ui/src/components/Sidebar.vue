@@ -383,7 +383,7 @@ export default {
                 collectionItemToExport.parentId = null
 
                 // ids are file paths in a file workspace, they must not leak into the export
-                const collection = prepareCollectionForExport(
+                const { collection } = prepareCollectionForExport(
                     flattenTree([collectionItemToExport]),
                     this.$store.state.plugins.workspace,
                     this.$store.state.activeWorkspace._type === 'file'

@@ -97,6 +97,7 @@ import {
     ResponseStream,
 } from './global'
 import * as queryParamsSync from '@/utils/query-params-sync'
+import { replaceResponseTagRequestIds } from '@/parsers/tag'
 import { type OAuthTokens, setOAuthTokens } from '@/utils/oauth-tokens'
 import { computeTargetIndex, isDropIntoOwnSubtree } from '@/utils/sidebar-drop'
 import { appendInSortOrder, placeInSortOrder } from '@/utils/sort-order'
@@ -2818,6 +2819,24 @@ export const store = createStore<State>({
                     idMap.set(collectionItemResult.oldCollectionId, collectionItemResult.newCollectionId)
                 }
             })
+
+            // A file workspace gives the items their file paths as ids, which their response tags must read too
+            const pathIds = Object.fromEntries(idMap)
+            for(const item of flattenedCollectionTree) {
+                const pathId = idMap.get(item._id)
+                if(pathId === undefined) {
+                    continue
+                }
+                const replaced = replaceResponseTagRequestIds(item, pathIds)
+                const changed = Object.entries(replaced).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(item[key as keyof CollectionItem]))
+                // A folder's file merges one field at a time, and only these are written by its create
+                const saves = item._type === 'request_group'
+                    ? changed.filter(([key]) => ['headers', 'authentication', 'environments'].includes(key)).map(([key, value]) => ({ [key]: value }))
+                    : changed.length > 0 ? [{ _type: item._type, ...Object.fromEntries(changed) }] : []
+                for(const fields of saves) {
+                    reportUpdateError(await updateCollection(context.state.activeWorkspace._id, pathId, fields))
+                }
+            }
 
             if (plugins.length > 0) {
                 // assign new ids to the imported / duplicated plugins

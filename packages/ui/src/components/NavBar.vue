@@ -133,6 +133,7 @@ import {
     exportCollection,
 } from '@/helpers'
 import { getCollectionForWorkspace } from '@/db'
+import { replaceResponseTagRequestIds } from '@/parsers/tag'
 import constants from '../constants'
 import ContextMenu from '@/components/ContextMenu.vue'
 
@@ -297,7 +298,7 @@ export default {
             const { collection: workspaceCollectionItems } = await getCollectionForWorkspace(this.activeWorkspace._id)
 
             // ids are file paths in a file workspace, they must not leak into the export
-            const collection = prepareCollectionForExport(
+            const { collection, oldIdNewIdMapping } = prepareCollectionForExport(
                 workspaceCollectionItems,
                 this.$store.state.plugins.workspace,
                 this.activeWorkspace._type === 'file'
@@ -305,7 +306,7 @@ export default {
 
             if (value === 'Restfox') {
                 const workspacePlugins = this.$store.state.plugins.workspace.filter(plugin => plugin.collectionId === null)
-                exportRestfoxCollection(collection, this.activeWorkspace.environments, workspacePlugins)
+                exportRestfoxCollection(collection, replaceResponseTagRequestIds(this.activeWorkspace.environments, oldIdNewIdMapping), workspacePlugins)
             }
 
             if (value === 'Postman') {
