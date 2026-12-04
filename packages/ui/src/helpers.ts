@@ -39,7 +39,7 @@ import { version } from '../../electron/package.json'
 import constants from '@/constants'
 import { handleResponseTag } from '@/utils/tag'
 import { MASKED_PREVIEW, getPromptPreviewValue, handlePromptTag } from '@/utils/prompt-tag'
-import { handleTags } from '@/parsers/tag'
+import { handleTags, replaceResponseTagRequestIds } from '@/parsers/tag'
 import type { ParsedResult } from '@/parsers/tag'
 import { getSettingsFile, putSettingsFile, deleteSettingsFile, getAllWorkspaces, getFileWorkspace, getCollectionById, updateWorkspace, updateCollection } from '@/db'
 import { ResponseBodyCollector, getStreamView, isSendReplaced } from '@/utils/response-stream'
@@ -2331,9 +2331,11 @@ export function getObjectPaths(object: object): string[] {
 }
 
 // the items with their scripts attached for an export, ids regenerated when asked so the file paths a file workspace
-// uses as ids do not leak, with the scripts following their item through the regeneration
-export function prepareCollectionForExport(collectionItems: CollectionItem[], plugins: Plugin[], regenerateIds: boolean): CollectionItem[] {
+// uses as ids do not leak, with the scripts and response tags following their item through the regeneration. The
+// mapping returned is for the workspace's environments, whose response tags must follow too
+export function prepareCollectionForExport(collectionItems: CollectionItem[], plugins: Plugin[], regenerateIds: boolean): { collection: CollectionItem[], oldIdNewIdMapping: Record<string, string> } {
     let collection: CollectionItem[] = deepClone(collectionItems)
+    let oldIdNewIdMapping: Record<string, string> = {}
 
     for(const item of collection) {
         item.plugins = deepClone(plugins.filter(plugin => plugin.collectionId === item._id))
@@ -2341,8 +2343,8 @@ export function prepareCollectionForExport(collectionItems: CollectionItem[], pl
 
     if(regenerateIds) {
         const collectionTree = toTree(collection)
-        const oldIdNewIdMapping = generateNewIdsForTree(collectionTree)
-        collection = flattenTree(collectionTree)
+        oldIdNewIdMapping = generateNewIdsForTree(collectionTree)
+        collection = replaceResponseTagRequestIds(flattenTree(collectionTree), oldIdNewIdMapping)
 
         for(const item of collection) {
             for(const plugin of item.plugins) {
@@ -2351,7 +2353,7 @@ export function prepareCollectionForExport(collectionItems: CollectionItem[], pl
         }
     }
 
-    return collection
+    return { collection, oldIdNewIdMapping }
 }
 
 // plugins are the workspace-level scripts, the scripts of an item travel on the item itself

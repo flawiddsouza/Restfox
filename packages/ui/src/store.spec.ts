@@ -5019,6 +5019,32 @@ describe('a request whose file changed outside Restfox', () => {
         void imported
     })
 
+    test('an import into a file workspace saves the response tags with the file paths the requests got', async() => {
+        const tag = (id: string) => `{% response(attribute='body', behavior='never', request='${id}', path='b64::JA') %}`
+        const folder = { _id: 'f', _type: 'request_group', workspaceId: 'workspace-id', parentId: null, name: 'Folder', headers: [{ name: 'X', value: tag('r') }], environments: [{ name: 'Default', environment: { token: tag('r') } }] } as CollectionItem
+        const reading = { ...request('reading'), parentId: 'f', body: { mimeType: 'text/plain', text: tag('r') } } as CollectionItem
+        const plain = { ...request('r'), parentId: 'f' } as CollectionItem
+        store.state.collectionTree = []
+        vi.mocked(createCollections).mockResolvedValueOnce({ error: null, results: [
+            { error: null, oldCollectionId: 'f', newCollectionId: '/Folder' },
+            { error: null, oldCollectionId: 'reading', newCollectionId: '/Folder/Reading.json' },
+            { error: null, oldCollectionId: 'r', newCollectionId: '/Folder/R.json' },
+        ] })
+        vi.mocked(updateCollection).mockResolvedValue({ error: null })
+        vi.mocked(getWorkspacePlugins).mockResolvedValue([])
+        vi.mocked(getCollectionForWorkspace).mockReturnValue(pendingRead())
+
+        const imported = store.dispatch('setCollectionTree', { collectionTree: [{ ...folder, children: [reading, plain] }], parentId: null })
+        await vi.waitFor(() => expect(getCollectionForWorkspace).toHaveBeenCalled())
+
+        expect(vi.mocked(updateCollection).mock.calls).toEqual([
+            ['workspace-id', '/Folder', { headers: [{ name: 'X', value: tag('/Folder/R.json') }] }],
+            ['workspace-id', '/Folder', { environments: [{ name: 'Default', environment: { token: tag('/Folder/R.json') } }] }],
+            ['workspace-id', '/Folder/Reading.json', { _type: 'request', body: { mimeType: 'text/plain', text: tag('/Folder/R.json') } }],
+        ])
+        void imported
+    })
+
     test('an import into a workspace kept in the browser leaves the open tabs on their objects', async() => {
         const [login] = open(request('Login.json'))
         store.state.activeWorkspace = { _id: 'workspace-id', _type: 'local', name: 'Browser' } as Workspace

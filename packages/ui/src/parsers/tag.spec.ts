@@ -1,6 +1,6 @@
 // @vitest-environment edge-runtime
 import { test, expect } from 'vitest'
-import { tagRegex, parseFunction, toFunctionString, handleTags, ParsedResult } from './tag'
+import { tagRegex, parseFunction, toFunctionString, handleTags, ParsedResult, replaceResponseTagRequestIds } from './tag'
 
 const sumInput = 'sum(a=1, b=2)'
 const sumParsedResult = {
@@ -97,4 +97,14 @@ test('parseFunction: a bare true or false reads as 1 or 0, as the tag editor wri
     expect(parseFunction(`prompt(title='a', mask=true)`).parameters).toEqual({ title: 'a', mask: 1 })
     expect(parseFunction(`prompt(mask=false, ask='once')`).parameters).toEqual({ mask: 0, ask: 'once' })
     expect(parseFunction(`prompt(title='mask=true')`).parameters).toEqual({ title: 'mask=true' })
+})
+
+test('replaceResponseTagRequestIds: response tags read the new ids, in strings nested anywhere', () => {
+    const tag = (id: string) => `{% response(attribute='body', behavior='never', request='${id}', path='b64::JA') %}`
+    const file = new File([''], 'a.txt')
+    const items = [{ _id: 'new', body: { text: `[${tag('old')}, ${tag('other')}]`, params: [{ value: tag('old'), files: [file] }] } }]
+    const replaced = replaceResponseTagRequestIds(items, { old: 'new' })
+    expect(replaced).toEqual([{ _id: 'new', body: { text: `[${tag('new')}, ${tag('other')}]`, params: [{ value: tag('new'), files: [file] }] } }])
+    expect(replaced[0].body.params[0].files[0]).toBe(file)
+    expect(replaceResponseTagRequestIds(`{% uuid(request='old') %}`, { old: 'new' })).toBe(`{% uuid(request='old') %}`)
 })

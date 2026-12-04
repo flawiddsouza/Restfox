@@ -2819,7 +2819,7 @@ describe('Restfox export and import', () => {
 
     test('scripts follow their item when ids are regenerated for a file workspace export', () => {
         const storePlugins = [deepClone(requestScript), deepClone(workspaceScript)]
-        const collection = prepareCollectionForExport([folder, request], storePlugins, true)
+        const { collection } = prepareCollectionForExport([folder, request], storePlugins, true)
         const exportedRequest = collection.find(item => item._type === 'request')!
 
         expect(exportedRequest._id).not.toBe('r')
@@ -2829,8 +2829,18 @@ describe('Restfox export and import', () => {
         expect(storePlugins[0].collectionId).toBe('r')
     })
 
+    test('response tags follow their request when ids are regenerated for a file workspace export', () => {
+        const tag = (id: string) => `{% response(attribute='body', behavior='never', request='${id}', path='b64::JA') %}`
+        const reading = { ...request, _id: '/f/Reading.json', name: 'Reading', body: { mimeType: 'text/plain', text: tag('/f/r.json') } }
+        const { collection, oldIdNewIdMapping } = prepareCollectionForExport([folder, { ...request, _id: '/f/r.json' }, reading], [], true)
+        const newId = oldIdNewIdMapping['/f/r.json']
+
+        expect(newId).toBe(collection.find(item => item.name === 'Request')!._id)
+        expect(collection.find(item => item.name === 'Reading')!.body!.text).toBe(tag(newId))
+    })
+
     test('ids stay as they are when not asked to regenerate them', () => {
-        const collection = prepareCollectionForExport([folder, request], [requestScript], false)
+        const { collection } = prepareCollectionForExport([folder, request], [requestScript], false)
         expect(collection.map(item => item._id)).toEqual(['f', 'r'])
         expect(collection[1].plugins).toEqual([requestScript])
     })
@@ -2855,14 +2865,14 @@ describe('Restfox export and import', () => {
     })
 
     test('Postman and Insomnia exports leave gRPC items out', async() => {
-        const collection = prepareCollectionForExport([folder, { ...request, body: { mimeType: 'application/json', text: '{}' } }, grpcItem], [], false)
+        const { collection } = prepareCollectionForExport([folder, { ...request, body: { mimeType: 'application/json', text: '{}' } }, grpcItem], [], false)
         expect(JSON.stringify(await convertCollectionsFromRestfoxToPostman(collection))).not.toContain('Say Hello')
         const insomniaExport = await convertCollectionsFromRestfoxToInsomnia(collection)
         expect(insomniaExport.resources.map((resource: any) => resource._type)).toEqual(['workspace', 'request_group', 'request'])
     })
 
     test('a file workspace export round trips with fields and scripts intact', () => {
-        const exported = prepareCollectionForExport([folder, request], [requestScript, workspaceScript], true)
+        const { collection: exported } = prepareCollectionForExport([folder, request], [requestScript, workspaceScript], true)
         const { newCollectionTree, newPlugins } = importInto(exported, [workspaceScript])
         const importedRequest = newCollectionTree[0].children![0]
 
