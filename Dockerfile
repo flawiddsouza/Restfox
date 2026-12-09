@@ -1,5 +1,7 @@
 # Stage 1: Build the UI and web-standalone
-FROM node:26-alpine AS build
+# Runs once on the builder's own architecture: what it produces is plain JS with
+# no native modules, so every target platform copies the same files.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 RUN apk add --no-cache git
 RUN mkdir /app
 ADD .git /app/.git
@@ -15,9 +17,9 @@ WORKDIR /app/web-standalone
 RUN npm ci
 
 # Stage 2: Copy the necessary files from the build stage and remove unnecessary files
+# No RUN in this stage, so a multi-platform build needs no emulation.
 FROM node:26-alpine
 ENV RESTFOX_INSTALL_KIND=docker
-RUN mkdir -p /app/web-standalone/public
 WORKDIR /app/web-standalone
 VOLUME /app/data
 COPY --from=build /app/electron/shared /app/electron/shared

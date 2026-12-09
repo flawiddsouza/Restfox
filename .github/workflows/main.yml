@@ -220,18 +220,22 @@ jobs:
           fetch-depth: 0
       - name: Extract version from tag
         run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_ENV
-      - name: Build and tag docker image
-        working-directory: .
-        run: |
-          docker build -t flawiddsouza/restfox:${{ env.VERSION }} -t flawiddsouza/restfox:latest .
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
       - name: Login to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Publish docker image
-        run: |
-          docker push --all-tags flawiddsouza/restfox
+      - name: Build and publish docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            flawiddsouza/restfox:${{ env.VERSION }}
+            flawiddsouza/restfox:latest
   update-release-notes:
     if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.job-to-run == '' }}
     needs: [build-electron-linux]

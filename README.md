@@ -39,6 +39,8 @@ There are also precompiled binaries in the [releases](https://github.com/flawidd
 docker run --name Restfox -d -p 4004:4004 flawiddsouza/restfox:0.42.0
 ```
 
+The image is published for `linux/amd64` and `linux/arm64`, so it runs natively on Apple Silicon Macs and other ARM64 hosts.
+
 Start webapp using docker compose
 ```
 docker-compose up -d
